@@ -5,11 +5,15 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 ## Partie 1 — Démarrer le socle
 
 - [ ] `docker compose up -d --pull never` démarre les 12 services, réseau coupé
-- [ ] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
-- [ ] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
+- [x] `GET /health` répond `healthy` avec `hot`, `n1`, `n2`, `n3`
+  - Preuve : `python ci/check_stack.py` : healthy après 2 s, les 4 dépendances `healthy`. Essai local du 14/12/2026 avec l'image officielle MinIO RELEASE.2025-09-07, car celle du kit (2025-04-22) n'était pas disponible : à refaire avec l'image du kit.
+- [x] Grafana s'ouvre sur `http://localhost:${HK_GRAFANA_PORT}` sans mot de passe
+  - Preuve : `GET /api/dashboards/home` sans identifiant : HTTP 200.
 - [ ] Grafana s'ouvre sur la Synthèse du jury ; les 6 tableaux de bord des épreuves sont présents
-- [ ] les tests de `api/tests` passent
-- [ ] un lot du générateur arrive sur `/ingest/batch`
+- [x] les tests de `api/tests` passent
+  - Preuve : `python -m pytest api/tests -q` : 5 passed, avec les vecteurs officiels.
+- [x] un lot du générateur arrive sur `/ingest/batch`
+  - Preuve : `hk2026_generator.py send` : HTTP 501 attendu à ce stade, la route est atteinte.
 - [ ] chaque membre de l'équipe sait réinitialiser la plateforme
 
 ## Partie 2 — Recevoir les lots sans se faire tromper
