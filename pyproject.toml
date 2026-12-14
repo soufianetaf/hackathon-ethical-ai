@@ -1,0 +1,19 @@
+# Configuration des outils de qualité uniquement : l'API n'est pas un paquet installable.
+
+[tool.ruff]
+target-version = "py312"
+line-length = 130
+# tmp/ est ignoré par git et exclu de l'archive de remise.
+cache-dir = "tmp/ruff-cache"
+# Copie à l'identique d'un script du kit : ne pas la reformater.
+extend-exclude = ["ci/remettre.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+# Deux motifs présents dans le socle fourni : raise sans "from" et zip() sans strict.
+ignore = ["B904", "B905"]
+
+[tool.pytest.ini_options]
+testpaths = ["api/tests"]
+addopts = "-ra"
+cache_dir = "tmp/pytest-cache"

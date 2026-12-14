@@ -1,0 +1,17 @@
+# Poste de développement Windows, conteneurs Linux : tout texte reste en LF.
+* text=auto eol=lf
+
+# Fichiers binaires : jamais convertis.
+*.whl binary
+*.tar binary
+*.zip binary
+*.gz binary
+*.png binary
+*.jpg binary
+*.pdf binary
+
+# Copies officielles du kit : octets d'origine conservés (images.lock.json y est en CRLF).
+ci/remettre.py -text
+ci/images.lock.json -text
+ci/contracts/* -text
+ci/test-vectors/* -text

@@ -1,0 +1,50 @@
+name: Remise
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: remise-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verifications:
+    name: Vérifications
+    uses: ./.github/workflows/ci.yml
+
+  archive:
+    name: Archive de remise
+    needs: verifications
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Dossier racine imposé dans l'archive ; remettre.py reprend le nom du dossier extrait.
+      DOSSIER: HK2026_brothers
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: ${{ env.DOSSIER }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Archive et empreinte
+        run: python "$DOSSIER/ci/remettre.py" "$DOSSIER"
+      - name: Contrôle de l'archive
+        run: python "$DOSSIER/ci/check_archive.py" "$DOSSIER.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remise-${{ github.ref_name }}
+          path: |
+            ${{ env.DOSSIER }}.zip
+            ${{ env.DOSSIER }}.sha256
+          if-no-files-found: error
+          compression-level: 0
