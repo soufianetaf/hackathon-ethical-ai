@@ -143,7 +143,6 @@ HK_E2E=1 python -m pytest api/tests        # avec la plateforme démarrée ; env
 ## Outils d'assistance et licences
 
 - **Claude Code (Anthropic)**
-- **Codex (OpenAI)**
 
 L'équipe a dirigé ces outils et reste responsable de chaque ligne.
 
