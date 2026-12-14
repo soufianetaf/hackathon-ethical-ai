@@ -45,7 +45,8 @@ def test_meme_lot_envoye_dix_fois_en_parallele(pile):
     apres = attendre(lambda: pile.etat(avant.dernier_rejet), lambda e: e.rejections >= avant.rejections + 9)
     assert apres.custody == avant.custody + 1
     assert [r["cause"] for r in apres.nouveaux_rejets] == ["replay"] * 9
-    assert pile.nombre_evenements(lot["batch_id"]) in (0, len(lot["logs"])), "événements enregistrés en double"
+    n = attendre(lambda: pile.nombre_evenements(lot["batch_id"]), lambda count: count > 0)
+    assert n == len(lot["logs"])
 
 
 def test_meme_lot_sous_deux_ecritures_en_parallele(pile):
@@ -55,7 +56,8 @@ def test_meme_lot_sous_deux_ecritures_en_parallele(pile):
     codes = Counter(envoyer_ensemble(pile, corps))
     assert codes[200] + codes[202] == 1 and set(codes) <= {200, 202, 409, 422}, f"codes reçus : {dict(codes)}"
     assert pile.etat().custody == avant.custody + 1
-    assert pile.nombre_evenements(lot["batch_id"]) in (0, len(lot["logs"])), "événements enregistrés en double"
+    n = attendre(lambda: pile.nombre_evenements(lot["batch_id"]), lambda count: count > 0)
+    assert n == len(lot["logs"])
 
 
 def test_cent_lots_valides_en_parallele(pile):
@@ -64,10 +66,9 @@ def test_cent_lots_valides_en_parallele(pile):
     codes = envoyer_ensemble(pile, [f.octets(lot) for lot in lots])
     assert set(codes) <= {200, 202}, f"codes reçus : {dict(Counter(codes))}"
     total = sum(len(lot["logs"]) for lot in lots)
-    apres = pile.etat()
+    apres = attendre(pile.etat, lambda e: e.events >= avant.events + total)
     assert (apres.custody, apres.rejections) == (avant.custody + 100, avant.rejections)
-    # 0 tant que la partie 3 n'écrit pas la table events ; ensuite, tous, une seule fois chacun.
-    assert apres.events - avant.events in (0, total)
+    assert apres.events - avant.events == total
 
     maillons = pile.chaine()
     verifier_chaine(maillons)

@@ -14,9 +14,10 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from minio import Minio
 
-from . import db, ingest_routes, metrics, system_routes
+from . import batch_task, db, ingest_routes, metrics, storage_routes, system_routes
 from .cpu_pool import CpuPool
 from .custody import ChainWriter
+from .key_store import KeyStore
 from .pow_window import PowWindow
 from .rejections import RejectionWriter
 from .settings import MINIO_HOSTS, NODES, Settings
@@ -45,15 +46,17 @@ async def lifespan(app: FastAPI):
     state.memory = ingest_routes.MemoryGuard()
     state.pow_window = PowWindow()
     state.rejections = RejectionWriter(state.db)
+    state.keys = KeyStore(state.db)
     state.chain = ChainWriter(state.db)
     state.cpu = CpuPool()
-    # Deux calculs sans importance : les processus démarrent maintenant, pas pendant le premier lot.
-    await asyncio.gather(state.cpu.run(time.sleep, 0.5), state.cpu.run(time.sleep, 0.5))
+    # Les deux processus démarrent et chargent batch_task maintenant, pas pendant le premier lot.
+    await asyncio.gather(state.cpu.run(batch_task.warm_up), state.cpu.run(batch_task.warm_up))
 
     state.ready = asyncio.Event()
     preparation = asyncio.create_task(db.prepare(state.db, state.settings, state.ready))
     tasks = [
         preparation,
+        *storage_routes.start(state),
         asyncio.create_task(state.rejections.run()),
         asyncio.create_task(state.chain.run()),
         asyncio.create_task(ingest_routes.refresh_pow_window(state.pow_window)),
@@ -67,6 +70,7 @@ async def lifespan(app: FastAPI):
     yield
     for task in tasks:
         task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
     state.cpu.close()
     await state.db.close()
 
@@ -111,6 +115,7 @@ app = FastAPI(title="HK 2026 - Chronique de confiance", lifespan=lifespan)
 app.add_middleware(HttpMetrics)
 app.include_router(system_routes.router)
 app.include_router(ingest_routes.router)
+app.include_router(storage_routes.router)
 
 
 # --- routes des parties suivantes ---------------------------------------------
@@ -121,7 +126,6 @@ async def not_available() -> JSONResponse:
 
 
 for http_method, path in (
-    ("GET", "/storage/status"),
     ("GET", "/integrity/status"),
     ("POST", "/integrity/verify"),
     ("GET", "/forensics/search"),

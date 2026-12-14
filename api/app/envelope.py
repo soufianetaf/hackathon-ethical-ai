@@ -183,5 +183,5 @@ def parse_and_check(body: bytes) -> Envelope:
         batch_id_raw=data["batch_id"], batch_id=UUID(data["batch_id"]), created_at=data["created_at"],
         source_module=data["source_module"], payload_hash=data["payload_hash"],
         pow_challenge=data["pow_challenge"], pow_nonce=data["pow_nonce"], pow_difficulty=data["pow_difficulty"],
-        event_count=len(data["logs"]),
+        event_count=len(data["logs"]), subject_ids=frozenset(event["subject_id"] for event in data["logs"]),
     )

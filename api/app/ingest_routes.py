@@ -15,13 +15,15 @@ from . import batch_task, metrics
 from .db import DatabaseUnavailable
 from .envelope import EnvelopeError, parse_and_check, read_body
 from .hklib import pow_ok, pseudonym
-from .models import BatchContext, Rejected, Replay
+from .models import BatchContext, Rejected, Replay, StaleKeys
 from .pow_window import PowWindow
+from .pseudonyms import pseudo
 
 router = APIRouter()
 
 BIG_BODY_BYTES = 1024 * 1024
 POW_REFRESH_SECONDS = 0.2
+KEY_ATTEMPTS = 3
 
 
 class MemoryGuard:
@@ -116,16 +118,25 @@ async def _ingest(request: Request) -> JSONResponse:
     if not pow_valid:
         return await reject("pow")
 
-    # Contrôles 3 à 6 : hash, clé, signature, fraîcheur, dans un processus de calcul.
-    ctx = BatchContext(received_at, state.settings.generator_key_fingerprint.lower())
-    prepared = await _compute(state, body, batch_task.process, lot, ctx, required_bits)
-    if isinstance(prepared, Rejected):
-        return await reject(prepared.cause)
+    subjects = {pseudo(subject_id) for subject_id in lot.subject_ids}
+    for _ in range(KEY_ATTEMPTS):
+        keys = await state.keys.for_subjects(subjects)
+        # Contrôles 3 à 6 (hash, clé, signature, fraîcheur) puis nettoyage, dans un processus de calcul.
+        ctx = BatchContext(received_at, state.settings.generator_key_fingerprint.lower(), keys)
+        prepared = await _compute(state, body, batch_task.process, lot, ctx, required_bits)
+        if isinstance(prepared, Rejected):
+            return await reject(prepared.cause)
 
-    # Contrôle 7 : rejeu, dans la transaction qui écrit le maillon de garde.
-    result = await state.chain.submit(prepared)
-    if isinstance(result, Replay):
-        return await reject("replay")
+        # Contrôle 7 : rejeu, dans la transaction qui écrit le maillon de garde.
+        result = await state.chain.submit(prepared, list(keys.values()))
+        if isinstance(result, Replay):
+            return await reject("replay")
+        if not isinstance(result, StaleKeys):
+            break
+        # Une personne a été effacée pendant la préparation : on relit ses clés et on refait le lot.
+        state.keys.invalidate(result.pseudos)
+    else:
+        raise DatabaseUnavailable
 
     metrics.ingestion_seconds.observe(time.perf_counter() - start)
     return JSONResponse(

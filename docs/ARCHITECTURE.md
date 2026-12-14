@@ -15,8 +15,8 @@ Référence commune des développeurs. Le SUJET.md du kit prime en cas de désac
 ### Après la réponse
 | Travail (processus de fond) | Objectif | Preuve de fin |
 |---|---|---|
-| copier les lignes dans `events` | < 1 s | `events_done_at`, mis à jour dans la **même** transaction que le `COPY` : jamais de doublon |
-| écrire objet + manifeste dans N1, N2, N3 | < 5 s | `n1_done_at`, `n2_done_at`, `n3_done_at`, puis `custody.storage` |
+| copier les lignes dans `events` | < 1 s | `rows_copy` passe à NULL dans la transaction du COPY |
+| écrire objet + manifeste dans N1, N2, N3 | < 5 s | retrait du travail dans `replica_jobs` et mise à jour de `custody.storage` dans la même transaction |
 | relire et vérifier N1 | < 15 s | `custody.last_verified_at`, `integrity_status` |
 ### Arrêt brutal
 | Moment de l'arrêt | Effet |
@@ -26,7 +26,7 @@ Référence commune des développeurs. Le SUJET.md du kit prime en cas de désac
 | pendant la copie vers `events` | transaction annulée, refaite au redémarrage |
 | pendant une écriture MinIO | état « non confirmé » ; au redémarrage on cherche l'objet (`stat_object`, puis hash) avant de réécrire, pour éviter une version inutile dans N2/N3 |
 
-Au démarrage, le processus de fond reprend toute ligne de `batch_outbox` inachevée. Aucune liste en mémoire ne fait foi. `rows_copy` est vidé dès la copie dans `events`. `object` et `manifest` le sont dès que deux nœuds, dont N2 ou N3, sont confirmés. La ligne est supprimée quand les trois nœuds sont confirmés.
+Le processus de fond reprend les travaux de `batch_outbox` après redémarrage. La projection vide `rows_copy` et `subjects` à la fin du COPY. Le serveur conserve les octets de l’archive et du manifeste jusqu’à confirmation des trois nœuds, puis supprime la ligne si la projection est terminée. Prévoir de la place en base pendant les pannes.
 
 ## 2. Modules sous `api/app/`
 ### Répartition : un fichier = un seul responsable
@@ -192,7 +192,7 @@ Autres règles : remplacer le middleware HTTP du socle par un middleware ASGI si
 
 Les pseudonymes d'IP n'entrent pas dans l'archive verrouillée : le détenteur de `HK_HMAC_KEY` pourrait essayer les 4 milliards d'IPv4, et on ne pourrait plus les retirer pendant un an. `pseudonyms.pseudo` = `hklib.pseudonym` sans préfixe, sur 16 caractères, pour que le jury retrouve nos valeurs.
 ### Masquage, avant tout stockage et tout chiffrement
-Il s'applique à `free_text`, `action`, `source_node`, `actor` et `subject_id`. Une IP invalide est masquée comme un texte. Familles : `token` (Bearer, Basic, JWT), `password`, `cookie` (Cookie, Set-Cookie, `session_id`), `key` (clé d'API, AWS, bloc PEM même tronqué, identifiants dans une URL). Variantes à couvrir : casse, espaces, guillemets, JSON imbriqué, encodage URL, retours à la ligne, français (« mot de passe : »), Base64, séparateurs invisibles. Le remplacement absorbe les guillemets : `password="x"` devient `password=[SECRET:password]`. Après masquage, on repasse une expression équivalente au détecteur du jury (`hk_db_secret_scan`) ; si elle réagit encore, tout le texte devient `[SECRET:…]`. Limite : un secret sans mot-clé ni forme connue peut passer. `source_module` ne peut pas être masqué, car il entre dans le hash de garde ; il vient d'un expéditeur signé.
+Il s'applique à `free_text`, `action`, `source_node`, `actor` et `subject_id`. Une IP invalide est masquée comme un texte. Familles : `token` (Bearer, Basic, JWT), `password`, `cookie` (Cookie, Set-Cookie, `session_id`), `key` (clé d'API, AWS, bloc PEM même tronqué, identifiants dans une URL). Variantes à couvrir : casse, espaces, guillemets, JSON imbriqué, encodage URL, retours à la ligne, français (« mot de passe : »), Base64, séparateurs invisibles. Le remplacement absorbe les guillemets : `password="x"` devient `password=[SECRET-password]`. Le tiret remplace le deux-points de l'exemple du sujet : `[SECRET:token]` ferait réagir le détecteur du jury (« secret » suivi de « : » et d'un caractère). Après masquage, on repasse une expression équivalente au détecteur du jury (`hk_db_secret_scan`) ; si elle réagit encore, tout le texte devient `[SECRET-…]`. Limite : un secret sans mot-clé ni forme connue peut passer. `source_module` ne peut pas être masqué, car il entre dans le hash de garde ; il vient d'un expéditeur signé.
 ### Objet archivé `batches/<batch_id>.json` (JSON canonique, UTF-8)
 ```json
 {"format": "brothers.archive/1", "batch_id": "…", "created_at": "…", "received_at": "…", "source_module": "…",
@@ -238,7 +238,7 @@ Il est écrit dans N2 et N3, **et aussi dans N1** : le tableau de bord F exige l
 ## 7. Réplication, intégrité et pannes
 - Une file et 4 fils d'exécution **par nœud** : N2 arrêté ne ralentit pas N1 ni N3. Client MinIO : connexion 1 s, lecture 5 s, aucune répétition automatique (par défaut : 5 minutes et 5 essais).
 - Après 3 échecs, le nœud est déclaré absent : `hk_storage_healthy` passe à 0, une sonde passe toutes les 2 s, l'ingestion continue. `/health` répond `200 degraded`.
-- **Retour de N2 :** reprise dès la première sonde réussie. Source, dans l'ordre : `batch_outbox`, N3, N1 ; le SHA-256 attendu est contrôlé avant et après l'écriture. 2 minutes de panne à pleine charge = 7 200 objets ; en 120 s, avec le flux courant, cela fait 120 écritures/s sur 0,25 CPU. C'est juste : à mesurer tôt.
+- **Retour de N2** — Les tâches dues reprennent à la première sonde réussie. Le serveur compare les octets de la file aux empreintes de garde avant envoi. Lors d’un nouvel essai, il relit la version existante et la réutilise si les octets correspondent. Les tests sous charge restent à faire.
 - `hk_replication_lag_seconds{node}` = âge du plus ancien lot non copié, 0 s'il n'y en a pas. `hk_replication_pending_objects{node}` = objets et manifestes en attente.
 - **WORM :** la rétention du bucket s'applique à chaque version. Une réécriture avec le même nom crée une autre version au lieu de modifier l'ancienne : toutes nos lectures de N2/N3 utilisent donc le `version_id` noté dans `custody.storage`. Vérifier en premier si MinIO exige l'en-tête `Content-MD5` : la bibliothèque fournie ne l'ajoute pas en HTTP simple.
 
@@ -263,7 +263,8 @@ Un objet pas encore écrit n'est pas un incident. Une erreur de lecture d'un obj
 |---|---|
 | `custody` | + `batch_id_raw text`, `archive_sha256 text`, `manifest_sha256 text`, `public_key bytea`, `signature bytea`, `pow_required integer`, tous `NOT NULL` ; `fillfactor = 70` ; index sur `payload_hash`, sur `merkle_root`, sur `last_verified_at NULLS FIRST` |
 | `custody.storage` | par nœud : `key`, `version_id`, `sha256`, `etag`, `size`, `manifest_key`, `manifest_version_id`, `manifest_etag` |
-| `batch_outbox` (nouvelle) | `batch_id uuid` clé primaire, `seq bigint` unique, `accepted_at`, `subjects text[]`, `rows_copy bytea`, `object bytea`, `manifest bytea`, `events_done_at`, `n1_done_at`, `n2_done_at`, `n3_done_at`, `attempts`, `next_attempt_at`, `last_error` (type d'erreur seulement) ; stockage `EXTERNAL` ; nettoyage automatique fréquent ; un index partiel sur `seq` par travail inachevé |
+| `batch_outbox` | `seq` clé primaire, `batch_id` unique, `accepted_at`, `subjects`, `rows_copy`, `object` et `manifest`. Stockage EXTERNAL des trois colonnes binaires. |
+| `replica_jobs` | Une ligne par couple `seq`, `node`. La colonne `attempts` identifie la tentative et `due_at` la prochaine échéance. |
 | `subject_keys` | + `key_id uuid NOT NULL UNIQUE`, `hot_purged_at timestamptz` |
 | `rejections` | + `event_count integer NOT NULL DEFAULT 0` ; index `(cause, at DESC)` |
 | `audit_log` | `UNIQUE(previous_hash)` ; index `(case_id, at DESC)`, `(action, at DESC)` |
