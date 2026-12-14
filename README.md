@@ -81,10 +81,6 @@ verrouillés, aux empreintes ni à la chaîne de garde. Les nouveaux événement
 
 ## Outils d'assistance et licences
 
-- **Claude Code (Anthropic)**, avec des agents spécialisés : architecture, réception, vie privée, tests, intégration continue,
-  vérification et documentation.
-- **Codex (OpenAI)** : stockage, réplication, intégrité, recherche et effacement.
-- L'équipe a dirigé ces outils et reste responsable de chaque ligne.
-
+- **Claude Code (Anthropic)**
 Code repris : le socle fourni par l'organisation, dont `hklib.py`. Aucune bibliothèque n'a été ajoutée à celles du socle :
 FastAPI (MIT), Uvicorn (BSD-3), psycopg (LGPL-3), MinIO Python (Apache-2.0), cryptography (Apache-2.0 ou BSD-3), prometheus-client (Apache-2.0).
