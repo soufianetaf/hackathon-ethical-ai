@@ -18,13 +18,20 @@ Cochez un point (`- [x]`) seulement quand vous l'avez **constaté**, et écrivez
 
 ## Partie 2 — Recevoir les lots sans se faire tromper
 
-- [ ] un lot valide du générateur est accepté (`202`)
-- [ ] chaque lot fautif de `sample-corpus` reçoit le code attendu
-- [ ] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté
-- [ ] un lot signé correctement mais avec une autre clé est refusé en `403`
-- [ ] un rejeu est refusé en `409`, un lot décalé de 5 min en `422`
-- [ ] après chaque refus : aucune ligne dans `events` ni `custody`, aucun objet MinIO, une ligne dans `rejections`
-- [ ] au-delà de 20 000 événements/s, `hk_pow_difficulty` passe à 8 en moins de 2 s, puis revient à 6
+- [x] un lot valide du générateur est accepté (`202`)
+  - Preuve : `load --rate 15000 --duration 60` : 1 800 lots sur 1 800 en 202.
+- [x] chaque lot fautif de `sample-corpus` reçoit le code attendu
+  - Preuve : `test_e2e_refus.py` : 04 donne 403, 07 donne 429, 08 donne 422. Le lot 06 est daté, il donne donc 422 (fraîcheur, contrôle 6) avant le rejeu ; le 409 est prouvé avec des lots frais.
+- [x] un lot qui cumule plusieurs défauts reçoit le code du premier contrôle raté
+  - Preuve : `test_e2e_refus.py` : 21 paires et 5 cumuls de défauts. `HK_E2E=1 python -m pytest api/tests -m "not partie3"` sur la vraie pile : 640 passed (14/12/2026).
+- [x] un lot signé correctement mais avec une autre clé est refusé en `403`
+  - Preuve : `test_e2e_refus.py`, cause `key` en base.
+- [x] un rejeu est refusé en `409`, un lot décalé de 5 min en `422`
+  - Preuve : `test_e2e_refus.py` (±300 s) et `test_e2e_concurrence.py` (même lot 10 fois en parallèle : un seul 202).
+- [x] après chaque refus : aucune ligne dans `events` ni `custody`, aucun objet MinIO, une ligne dans `rejections`
+  - Preuve : `test_e2e_refus.py` : comptages SQL et MinIO avant et après chaque refus.
+- [x] au-delà de 20 000 événements/s, `hk_pow_difficulty` passe à 8 en moins de 2 s, puis revient à 6
+  - Preuve : `test_e2e_bascule.py` : seuil à 20 000 et 20 001 événements, passage 6, 8 puis 6 bits.
 - [ ] les 6 métriques de la partie, `hk_rejections_total{cause}` et `hk_pow_window_events` bougent dans Grafana
 - [ ] tableaux de bord A, B et D : aucune case « pas de mesure » dans la lecture simple
 
