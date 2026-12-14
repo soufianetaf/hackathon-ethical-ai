@@ -9,3 +9,4 @@ tmp/
 *.log
 PUBLIC_VALIDATION_REPORT.json
 
+.claude/
