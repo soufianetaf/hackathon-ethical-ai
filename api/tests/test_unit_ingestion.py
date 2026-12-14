@@ -7,6 +7,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import os
 import pickle
 import sys
 import time
@@ -21,9 +22,11 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from starlette.requests import Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ.setdefault("HK_HMAC_KEY", "cle-hmac-factice")
 from app import batch_task, db, envelope, hklib, ingest_routes, metrics, rejections  # noqa: E402
-from app.models import HTTP_CODES, Accepted, BatchContext, Prepared, Rejected, Replay  # noqa: E402
+from app.models import HTTP_CODES, Accepted, BatchContext, Prepared, Rejected, Replay, SubjectKey  # noqa: E402
 from app.pow_window import PowWindow  # noqa: E402
+from app.pseudonyms import pseudo  # noqa: E402
 
 KEY = ec.generate_private_key(ec.SECP256R1())
 OTHER_KEY = ec.generate_private_key(ec.SECP256R1())
@@ -192,10 +195,15 @@ def test_window_counts_current_batch_before_choosing():
 
 # --- contrôles 3 à 6 ------------------------------------------------------------
 
+def new_keys(pseudos) -> dict[str, SubjectKey]:
+    return {name: SubjectKey(name, uuid.uuid4(), os.urandom(32)) for name in pseudos}
+
+
 def run_task(batch: dict, received_at: datetime | None = None):
     body = to_bytes(batch)
-    ctx = BatchContext(received_at or datetime.now(timezone.utc), TRUSTED)
-    return batch_task.process(body, envelope.parse_and_check(body), ctx, 6)
+    lot = envelope.parse_and_check(body)
+    ctx = BatchContext(received_at or datetime.now(timezone.utc), TRUSTED, new_keys(map(pseudo, lot.subject_ids)))
+    return batch_task.process(body, lot, ctx, 6)
 
 
 @pytest.mark.parametrize("events", [1, 2, 3, 500])
@@ -214,9 +222,10 @@ def test_prepared_batch_carries_no_event_content():
     batch["payload_hash"] = hklib.payload_hash(batch["logs"])
     batch["signature"] = base64.b64encode(KEY.sign(hklib.canonical_json(batch["logs"]), ec.ECDSA(hashes.SHA256()))).decode()
     travelling = pickle.dumps(run_task(batch))
-    for value in batch["logs"][0].values():
-        if isinstance(value, str) and len(value) > 4:
-            assert value.encode() not in travelling
+    # log_id, date et nœud restent en clair dans la base chaude, d'après la conception.
+    for field in ("src_ip", "dst_ip", "subject_id", "actor"):
+        assert batch["logs"][0][field].encode() not in travelling
+    assert b"hunter2" not in travelling
 
 
 def test_causes_follow_the_order_of_the_controls():
@@ -262,11 +271,16 @@ class FakeChain:
     def __init__(self):
         self.seen = set()
 
-    async def submit(self, prepared):
+    async def submit(self, prepared, keys):
         if prepared.envelope.batch_id in self.seen:
             return Replay()
         self.seen.add(prepared.envelope.batch_id)
         return Accepted(len(self.seen), "0" * 64)
+
+
+class FakeKeys:
+    async def for_subjects(self, pseudos):
+        return new_keys(pseudos)
 
 
 class FakeRejections:
@@ -280,7 +294,7 @@ class FakeRejections:
 def make_state(ready=True) -> SimpleNamespace:
     state = SimpleNamespace(
         settings=SimpleNamespace(hmac_key="cle-de-test", generator_key_fingerprint=TRUSTED.upper()),
-        pow_window=PowWindow(), cpu=FakeCpu(), chain=FakeChain(), rejections=FakeRejections(),
+        pow_window=PowWindow(), cpu=FakeCpu(), chain=FakeChain(), keys=FakeKeys(), rejections=FakeRejections(),
         memory=ingest_routes.MemoryGuard(), ready=asyncio.Event())
     if ready:
         state.ready.set()
