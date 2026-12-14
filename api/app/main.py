@@ -9,29 +9,21 @@ import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import urllib3
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from minio import Minio
 
-from . import batch_task, db, ingest_routes, metrics, storage_routes, system_routes
-from .cpu_pool import CpuPool
+from . import batch_task, db, ingest_routes, integrity, metrics, object_store, privacy, storage_routes, system_routes
+from .cpu_pool import CpuPool, quiet_gc
 from .custody import ChainWriter
 from .key_store import KeyStore
+from .object_store import create_minio
 from .pow_window import PowWindow
 from .rejections import RejectionWriter
-from .settings import MINIO_HOSTS, NODES, Settings
+from .settings import NODES, Settings
 
 log = logging.getLogger("uvicorn.error")  # journal déjà configuré par uvicorn
 
 KNOWN_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
-
-
-def create_minio(settings: Settings, node: str) -> Minio:
-    # Par défaut la bibliothèque attend 5 minutes et réessaie 5 fois : une archive éteinte bloquerait un fil.
-    http = urllib3.PoolManager(timeout=urllib3.Timeout(connect=1, read=5), retries=False, maxsize=10)
-    return Minio(MINIO_HOSTS[node], access_key=settings.minio_user, secret_key=settings.minio_password,
-                 secure=False, http_client=http)
 
 
 @asynccontextmanager
@@ -45,16 +37,21 @@ async def lifespan(app: FastAPI):
     state.health = system_routes.HealthState()
     state.memory = ingest_routes.MemoryGuard()
     state.pow_window = PowWindow()
+    state.busy = lambda: storage_routes.is_busy(state)
     state.rejections = RejectionWriter(state.db)
     state.keys = KeyStore(state.db)
     state.chain = ChainWriter(state.db)
     state.cpu = CpuPool()
+    state.copiers = CpuPool(len(NODES))  # une archive lente ne retarde pas les deux autres
     # Les deux processus démarrent et chargent batch_task maintenant, pas pendant le premier lot.
-    await asyncio.gather(state.cpu.run(batch_task.warm_up), state.cpu.run(batch_task.warm_up))
+    await asyncio.gather(state.cpu.run(batch_task.warm_up), state.cpu.run(batch_task.warm_up),
+                         *(state.copiers.run(object_store.warm_up, node) for node in NODES))
 
     state.ready = asyncio.Event()
     preparation = asyncio.create_task(db.prepare(state.db, state.settings, state.ready))
+    state.verifier = integrity.Verifier(state)
     tasks = [
+        asyncio.create_task(state.verifier.background()),
         preparation,
         *storage_routes.start(state),
         asyncio.create_task(state.rejections.run()),
@@ -67,11 +64,13 @@ async def lifespan(app: FastAPI):
     # Les compteurs doivent être repris de la base avant la première lecture de Prometheus. Si la base
     # est absente, on démarre quand même : /health le dit et l'ingestion répond 503 en attendant.
     await asyncio.wait({preparation}, timeout=30)
+    quiet_gc()
     yield
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     state.cpu.close()
+    state.copiers.close()
     await state.db.close()
 
 
@@ -116,21 +115,5 @@ app.add_middleware(HttpMetrics)
 app.include_router(system_routes.router)
 app.include_router(ingest_routes.router)
 app.include_router(storage_routes.router)
-
-
-# --- routes des parties suivantes ---------------------------------------------
-# Chaque responsable retire ses lignes d'ici et branche son propre `router` au-dessus.
-
-async def not_available() -> JSONResponse:
-    return JSONResponse({"detail": "route pas encore disponible"}, status_code=501)
-
-
-for http_method, path in (
-    ("GET", "/integrity/status"),
-    ("POST", "/integrity/verify"),
-    ("GET", "/forensics/search"),
-    ("POST", "/privacy/erase/{subject_id}"),
-    ("GET", "/privacy/status/{subject_id}"),
-    ("GET", "/audit/access"),
-):
-    app.add_api_route(path, not_available, methods=[http_method])
+app.include_router(integrity.router)
+app.include_router(privacy.router)

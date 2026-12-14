@@ -26,7 +26,13 @@ def pseudo(value: str) -> str:
     return pseudonym(_hmac_key(), value)
 
 
+@cache
+def _log_prefix() -> hmac.HMAC:
+    return hmac.new(_hmac_key().encode("utf-8"), b"log_ref|", "sha256")
+
+
 def log_ref(log_id: str) -> str:
     """Référence d'un événement dans l'archive, où son log_id est chiffré. Un log_id est unique : pas de mémoire ici."""
-    # Même calcul que hklib.pseudonym, par la fonction directe : 500 par lot, c'est ici que le temps se gagne.
-    return hmac.digest(_hmac_key().encode("utf-8"), b"log_ref|" + log_id.lower().encode("utf-8"), "sha256").hex()[:32]
+    state = _log_prefix().copy()
+    state.update(log_id.lower().encode("utf-8"))
+    return state.hexdigest()[:32]

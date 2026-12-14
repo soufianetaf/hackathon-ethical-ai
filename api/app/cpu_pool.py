@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gc
 import multiprocessing
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
@@ -10,6 +11,16 @@ from concurrent.futures.process import BrokenProcessPool
 from typing import TypeVar
 
 T = TypeVar("T")
+
+
+def quiet_gc() -> None:
+    """Espace les passages du ramasse-miettes de Python : chacun suspend le processus, donc les lots en cours.
+
+    Un lot crée des milliers de petits objets, libérés de toute façon dès que plus personne ne les utilise.
+    """
+    gc.collect()
+    gc.freeze()  # ce qui est chargé au démarrage restera : inutile de le réexaminer
+    gc.set_threshold(50_000, 20, 20)
 
 
 class CpuPool:

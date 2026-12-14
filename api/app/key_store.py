@@ -59,16 +59,21 @@ async def _load(conn: AsyncConnection, pseudos: list[str]) -> dict[str, SubjectK
             for pseudo, key_id, wrapped in await cursor.fetchall()}
 
 
-async def confirm(conn: AsyncConnection, keys: list[SubjectKey]) -> frozenset[str]:
+async def read_versions(conn: AsyncConnection, pseudos: list[str]):
+    return await conn.execute(
+        "SELECT subject_pseudo, key_id, wrapped_key IS NULL FROM subject_keys WHERE subject_pseudo = ANY(%s)",
+        (pseudos,))
+
+
+async def confirm(conn: AsyncConnection, keys: list[SubjectKey], stored: dict | None = None) -> frozenset[str]:
     """Vérifie que les clés utilisées par un lot sont encore celles de la base, et écrit les nouvelles.
 
     À appeler dans la transaction d'acceptation, sous les verrous `chain` puis `erase` partagé. Rend les sujets
     périmés (clé détruite, ou créée entre-temps par un autre) ; dans ce cas, rien n'est écrit.
     """
-    cursor = await conn.execute(
-        "SELECT subject_pseudo, key_id, wrapped_key IS NULL FROM subject_keys WHERE subject_pseudo = ANY(%s)",
-        ([key.pseudo for key in keys],))
-    stored = {pseudo: (key_id, erased) for pseudo, key_id, erased in await cursor.fetchall()}
+    if stored is None:
+        cursor = await read_versions(conn, [key.pseudo for key in keys])
+        stored = {pseudo: (key_id, erased) for pseudo, key_id, erased in await cursor.fetchall()}
     new = [key for key in keys if key.pseudo not in stored]
     stale = {key.pseudo for key in keys if key.pseudo in stored and stored[key.pseudo] != (key.key_id, key.dek is None)}
     stale |= {key.pseudo for key in new if key.dek is None}  # effacé mais absent de la base : incohérent, on relit
@@ -77,4 +82,6 @@ async def confirm(conn: AsyncConnection, keys: list[SubjectKey]) -> frozenset[st
             "INSERT INTO subject_keys (subject_pseudo, key_id, wrapped_key)"
             " SELECT * FROM unnest(%s::text[], %s::uuid[], %s::bytea[])",
             ([key.pseudo for key in new], [key.key_id for key in new], [wrap(key) for key in new]))
+        # La transaction verra les nouvelles clés lors du contrôle du lot suivant.
+        stored.update({key.pseudo: (key.key_id, False) for key in new})
     return frozenset(stale)

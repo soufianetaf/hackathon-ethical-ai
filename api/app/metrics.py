@@ -68,6 +68,7 @@ def init_label_sets(team_slug: str) -> None:
         replication_pending.labels(node=node).set(0)
         for result in ("ok", "failed"):
             replication_writes.labels(node=node, result=result)
+    http_requests.labels(route="/ingest/batch", method="POST", code="500")  # sans erreur, Grafana doit afficher 0, pas un vide
     restorations.labels(source="n2", target="n1")
     for kind in ("token", "password", "cookie", "key"):
         secret_redactions.labels(kind=kind)
@@ -103,3 +104,8 @@ def apply(message: tuple[str, str, dict[str, str], float]) -> None:
     name, operation, labels, value = message
     metric = globals()[name]
     getattr(metric.labels(**labels) if labels else metric, operation)(value)
+
+
+stage_seconds = Histogram(
+    "brothers_ingestion_stage_seconds", "Temps par étape pour les lots acceptés", ["stage"],
+    buckets=(0.001, 0.003, 0.005, 0.01, 0.02, 0.03, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5))

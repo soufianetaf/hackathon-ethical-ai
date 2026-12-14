@@ -118,16 +118,19 @@ async def _ingest(request: Request) -> JSONResponse:
     if not pow_valid:
         return await reject("pow")
 
+    parsed = time.perf_counter()
     subjects = {pseudo(subject_id) for subject_id in lot.subject_ids}
     for _ in range(KEY_ATTEMPTS):
         keys = await state.keys.for_subjects(subjects)
         # Contrôles 3 à 6 (hash, clé, signature, fraîcheur) puis nettoyage, dans un processus de calcul.
         ctx = BatchContext(received_at, state.settings.generator_key_fingerprint.lower(), keys)
+        keyed = time.perf_counter()
         prepared = await _compute(state, body, batch_task.process, lot, ctx, required_bits)
         if isinstance(prepared, Rejected):
             return await reject(prepared.cause)
 
         # Contrôle 7 : rejeu, dans la transaction qui écrit le maillon de garde.
+        computed = time.perf_counter()
         result = await state.chain.submit(prepared, list(keys.values()))
         if isinstance(result, Replay):
             return await reject("replay")
@@ -138,7 +141,12 @@ async def _ingest(request: Request) -> JSONResponse:
     else:
         raise DatabaseUnavailable
 
-    metrics.ingestion_seconds.observe(time.perf_counter() - start)
+    committed = time.perf_counter()
+    metrics.ingestion_seconds.observe(committed - start)
+    metrics.stage_seconds.labels("parse").observe(parsed - start)
+    metrics.stage_seconds.labels("keys").observe(keyed - parsed)
+    metrics.stage_seconds.labels("compute").observe(computed - keyed)
+    metrics.stage_seconds.labels("commit").observe(committed - computed)
     return JSONResponse(
         {"status": "accepted", "batch_id": str(lot.batch_id), "events": lot.event_count,
          "custody": {"seq": result.seq, "current_hash": result.current_hash}},

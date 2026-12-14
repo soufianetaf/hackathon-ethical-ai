@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request
@@ -14,23 +15,30 @@ from .settings import BUCKET, NODES
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
 
+BUSY_EVENTS = 5000      # événements reçus en une seconde à partir desquels la réception passe avant l'archivage
+MAX_LAG_SECONDS = 120   # au-delà de ce retard, l'archivage reprend même en pleine charge
+
+
+def is_busy(state) -> bool:
+    return state.pow_window.refresh(time.monotonic())[0] >= BUSY_EVENTS
+
 
 async def _replicate(state, node: str) -> bool:
     if state.health.read(node)["status"] != "healthy":
         await asyncio.sleep(0.5)
         return False
-    jobs = await outbox.claim(state.db, node)
+    jobs = await outbox.claim(state.db, node, state.chain.recent)
     if not jobs:
         return False
-    results = await asyncio.gather(
-        *(asyncio.to_thread(object_store.replicate, state.minio[node], node, job) for job in jobs),
-        return_exceptions=True)
+    results = await state.copiers.run(object_store.replicate_group, node, jobs)
     receipts = []
-    for job, result in zip(jobs, results, strict=True):
-        if isinstance(result, BaseException):
-            log.warning("Réplication %s à reprendre (%s)", node, type(result).__name__)
-            result = None
-        receipts.append((job, result))
+    for job, (receipt, error) in zip(jobs, results, strict=True):
+        if receipt is None:
+            log.warning("Réplication %s à reprendre (%s)", node, error)
+            metrics.replication_writes.labels(node=node, result="failed").inc()
+        else:
+            metrics.replication_writes.labels(node=node, result="ok").inc(2)  # l'objet et son manifeste
+        receipts.append((job, receipt))
     await outbox.finish(state.db, node, receipts)
     return True
 
@@ -39,8 +47,11 @@ async def _worker(state, task: str) -> None:
     await state.ready.wait()
     while True:
         try:
+            # Un lot accepté est déjà durable dans la base : sous forte charge, sa copie peut attendre.
+            while task != "maintenance" and state.busy() and max(state.replication_lag.values()) < MAX_LAG_SECONDS:
+                await asyncio.sleep(0.1)
             if task == "maintenance":
-                pending = await outbox.maintain(state.db)
+                pending = await outbox.maintain(state.db, state.chain.recent)
                 for node in NODES:
                     count, age = pending.get(node, (0, 0.))
                     state.replication_lag[node] = age

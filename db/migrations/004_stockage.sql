@@ -19,7 +19,7 @@ CREATE TABLE replica_jobs (
     seq bigint REFERENCES batch_outbox(seq),
     node text CHECK (node IN ('n1','n2','n3')),
     attempts integer NOT NULL DEFAULT 0,
-    due_at timestamptz NOT NULL DEFAULT now(),
+    due_at timestamptz NOT NULL DEFAULT now() + interval '0.5 seconds', -- le temps de voir si une forte charge commence
     PRIMARY KEY (seq, node)
 );
 CREATE INDEX replica_due ON replica_jobs(node, due_at, seq);

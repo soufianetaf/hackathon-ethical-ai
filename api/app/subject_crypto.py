@@ -16,8 +16,8 @@ from uuid import UUID
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from pydantic_core import to_json
 
-from .hklib import canonical_json
 from .models import SubjectKey
 from .settings import Settings
 
@@ -59,7 +59,7 @@ def encrypt_block(key: SubjectKey, batch_id: UUID, items: list) -> list:
     if key.dek is None:
         return [key_id, None, None]
     nonce = os.urandom(NONCE_BYTES)
-    encrypted = AESGCM(key.dek).encrypt(nonce, canonical_json(items), f"{batch_id}|{key_id}".encode())
+    encrypted = AESGCM(key.dek).encrypt(nonce, to_json(items), f"{batch_id}|{key_id}".encode())
     return [key_id, base64.b64encode(nonce).decode(), base64.b64encode(encrypted).decode()]
 
 
