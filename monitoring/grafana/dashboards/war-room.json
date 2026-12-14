@@ -1,155 +1,1207 @@
 {
   "uid": "hk2026-war-room",
   "title": "HK 2026 — War Room",
-  "description": "Fourni par l'organisation. Les panneaux se remplissent dès que votre API alimente les 14 métriques et les tables du schéma 001.",
+  "description": "Suivi des épreuves sur les sources Prometheus et Hot. Les courbes partagent le même curseur. Utilisez « 36 contrôles » pour les mesures du jury et « Épreuves » pour le détail de chaque test.",
   "editable": false,
-  "refresh": "5s",
   "schemaVersion": 39,
+  "refresh": "5s",
   "time": {"from": "now-15m", "to": "now"},
   "timezone": "utc",
-  "tags": ["hk2026"],
+  "tags": ["hk2026", "brothers"],
+  "graphTooltip": 1,
+  "links": [
+    {
+      "title": "36 contrôles",
+      "url": "/d/hk2026-epreuves/hk-2026-e28094-epreuves-en-direct",
+      "type": "link",
+      "icon": "external link",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "tooltip": "36 contrôles"
+    },
+    {
+      "title": "Synthèse du jury",
+      "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury",
+      "type": "link",
+      "icon": "external link",
+      "targetBlank": false,
+      "keepTime": true,
+      "includeVars": false,
+      "tooltip": "Synthèse du jury"
+    },
+    {
+      "type": "dashboards",
+      "tags": ["jury"],
+      "asDropdown": true,
+      "title": "Épreuves",
+      "keepTime": true,
+      "includeVars": false,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": ""
+    }
+  ],
   "panels": [
-    {"type": "row", "title": "Zone 1 — Performance et santé", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0}, "id": 1, "panels": []},
     {
-      "id": 2, "type": "gauge", "title": "Débit reçu (événements/s)",
-      "gridPos": {"h": 7, "w": 6, "x": 0, "y": 1},
-      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(rate(hk_logs_received_total[10s]))"}],
-      "fieldConfig": {"defaults": {"unit": "none", "min": 0, "max": 50000,
-        "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 16000}, {"color": "red", "value": 20000}]}}, "overrides": []}
+      "id": 1,
+      "type": "row",
+      "title": "01    /    Charge normale    ·    A    /    État du service et enregistrement",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1}
     },
     {
-      "id": 3, "type": "timeseries", "title": "Latence d'ingestion p50 / p95 / p99",
-      "gridPos": {"h": 7, "w": 10, "x": 6, "y": 1},
+      "id": 5,
+      "type": "stat",
+      "title": "API joignable",
+      "gridPos": {"x": 0, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "probe_success{job=\"probes\",service=\"api\"}", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "pas de mesure",
+          "mappings": [{"type": "value", "options": {"0": {"text": "NON", "color": "red", "index": 0}, "1": {"text": "OUI", "color": "green", "index": 1}}}],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Sonde HTTP extérieure sur /health, indépendamment de la collecte des métriques.",
+      "links": [
+        {
+          "title": "HK 2026 — Synthèse du jury",
+          "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Archives sur 3",
+      "gridPos": {"x": 4, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(probe_success{job=\"probes\",service=~\"n1|n2|n3\"})", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "pas de mesure",
+          "decimals": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 2}, {"color": "green", "value": 3}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Archives joignables (sur 3)",
+      "links": [
+        {
+          "title": "HK 2026 — Synthèse du jury",
+          "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "type": "stat",
+      "title": "Chaînes intactes",
+      "description": "Minimum des deux contrôles de la chaîne de garde et du journal d’audit.",
+      "gridPos": {"x": 8, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "min(hk_chain_valid)", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "pas de mesure",
+          "mappings": [{"type": "value", "options": {"0": {"text": "NON", "color": "red", "index": 0}, "1": {"text": "OUI", "color": "green", "index": 1}}}],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "links": [
+        {
+          "title": "HK 2026 — Synthèse du jury",
+          "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "type": "stat",
+      "title": "Incidents ouverts",
+      "gridPos": {"x": 12, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_integrity_incidents_open", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "pas de mesure",
+          "decimals": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Incidents d'intégrité non réparés",
+      "links": [
+        {
+          "title": "HK 2026 — Synthèse du jury",
+          "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "type": "stat",
+      "title": "Lots en base",
+      "gridPos": {"x": 16, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_rows_custody", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"noValue": "pas de mesure", "decimals": 0, "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Lots enregistrés (base)",
+      "links": [
+        {
+          "title": "HK 2026 — Synthèse du jury",
+          "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "type": "stat",
+      "title": "Événements en base",
+      "gridPos": {"x": 20, "y": 1, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_rows_events_in_custody", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Somme des tailles des lots inscrits dans la chaîne de garde PostgreSQL."
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Débit  ·  API et base  /  cible de 15 000 événements/s",
+      "gridPos": {"x": 0, "y": 5, "w": 12, "h": 8},
       "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
       "targets": [
-        {"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "histogram_quantile(0.50, sum by (le) (rate(hk_ingestion_seconds_bucket[30s])))", "legendFormat": "p50"},
-        {"refId": "B", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "histogram_quantile(0.95, sum by (le) (rate(hk_ingestion_seconds_bucket[30s])))", "legendFormat": "p95"},
-        {"refId": "C", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "histogram_quantile(0.99, sum by (le) (rate(hk_ingestion_seconds_bucket[30s])))", "legendFormat": "p99"}
+        {"refId": "A", "expr": "sum(rate(hk_logs_received_total[30s]))", "legendFormat": "reçu (API)"},
+        {"refId": "B", "expr": "sum(rate(hk_logs_accepted_total[30s]))", "legendFormat": "accepté (API)"},
+        {"refId": "C", "expr": "deriv(hk_db_rows_events_in_custody[30s])", "legendFormat": "enregistré (base)"}
       ],
-      "fieldConfig": {"defaults": {"unit": "s",
-        "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.05}]},
-        "custom": {"thresholdsStyle": {"mode": "line"}}}, "overrides": []}
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {"thresholdsStyle": {"mode": "line"}, "fillOpacity": 9, "lineWidth": 2, "spanNulls": false, "showPoints": "never"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "transparent", "value": null}, {"color": "green", "value": 15000}]}
+        },
+        "overrides": []
+      },
+      "description": "Les courbes API sont des débits sur 30 s. La courbe PostgreSQL estime la pente du nombre d’événements inscrits sur ces mêmes 30 s. Le décalage de collecte peut produire un écart temporaire.",
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
     },
     {
-      "id": 4, "type": "stat", "title": "Stockages disponibles (1 = oui)",
-      "gridPos": {"h": 7, "w": 4, "x": 16, "y": 1},
-      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "hk_storage_healthy", "legendFormat": "{{node}}"}],
-      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
-    },
-    {
-      "id": 5, "type": "stat", "title": "API joignable par Prometheus",
-      "gridPos": {"h": 7, "w": 4, "x": 20, "y": 1},
-      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "up{job=\"api\"}"}],
-      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}
-    },
-
-    {"type": "row", "title": "Zone 2 — Preuve de travail et anti-DDoS", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 8}, "id": 10, "panels": []},
-    {
-      "id": 11, "type": "timeseries", "title": "Contrôles PoW acceptés / rejetés (par s)",
-      "gridPos": {"h": 7, "w": 8, "x": 0, "y": 9},
-      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum by (result) (rate(hk_pow_validations_total[10s]))", "legendFormat": "{{result}}"}],
-      "fieldConfig": {"defaults": {"custom": {"drawStyle": "bars", "fillOpacity": 60}}, "overrides": []}
-    },
-    {
-      "id": 12, "type": "timeseries", "title": "Difficulté PoW exigée (bits)",
-      "gridPos": {"h": 7, "w": 5, "x": 8, "y": 9},
-      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "hk_pow_difficulty", "legendFormat": "difficulté"}],
-      "fieldConfig": {"defaults": {"min": 0, "max": 10, "custom": {"lineInterpolation": "stepAfter"}}, "overrides": []}
-    },
-    {
-      "id": 13, "type": "timeseries", "title": "Débit reçu, accepté et lots rejetés",
-      "gridPos": {"h": 7, "w": 6, "x": 13, "y": 9},
+      "id": 3,
+      "type": "timeseries",
+      "title": "Latence  ·  p50, p95 et p99  /  seuil de 50 ms",
+      "gridPos": {"x": 12, "y": 5, "w": 12, "h": 8},
       "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
       "targets": [
-        {"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(rate(hk_logs_received_total[10s]))", "legendFormat": "événements reçus/s"},
-        {"refId": "B", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(rate(hk_logs_accepted_total[10s]))", "legendFormat": "événements acceptés/s"},
-        {"refId": "C", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(rate(hk_batches_total{result=\"rejected\"}[10s]))", "legendFormat": "lots rejetés/s"}
+        {"refId": "A", "expr": "histogram_quantile(0.50, sum by (le) (rate(hk_ingestion_seconds_bucket[30s])))", "legendFormat": "p50"},
+        {"refId": "B", "expr": "histogram_quantile(0.95, sum by (le) (rate(hk_ingestion_seconds_bucket[30s])))", "legendFormat": "p95"},
+        {"refId": "C", "expr": "histogram_quantile(0.99, sum by (le) (rate(hk_ingestion_seconds_bucket[30s])))", "legendFormat": "p99"}
       ],
-      "fieldConfig": {"defaults": {}, "overrides": []}
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {"thresholdsStyle": {"mode": "line"}, "fillOpacity": 9, "lineWidth": 2, "spanNulls": false, "showPoints": "never"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.05}]}
+        },
+        "overrides": []
+      },
+      "description": "Durée entre la réception du lot et son écriture durable. Percentiles sur 30 s. Sans lot enregistré, aucun percentile ne peut être calculé.",
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
     },
     {
-      "id": 14, "type": "table", "title": "Top 5 des expéditeurs à PoW invalide (1 h)",
-      "gridPos": {"h": 7, "w": 5, "x": 19, "y": 9},
-      "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
-      "targets": [{"refId": "A", "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"}, "format": "table", "rawQuery": true, "editorMode": "code",
-        "rawSql": "SELECT sender_pseudo AS \"expéditeur\", count(*) AS \"rejets\" FROM rejections WHERE cause = 'pow' AND at > now() - interval '1 hour' GROUP BY 1 ORDER BY 2 DESC LIMIT 5"}],
-      "fieldConfig": {"defaults": {}, "overrides": []}
-    },
-
-    {"type": "row", "title": "Zone 3 — Intégrité et chaîne de garde", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 16}, "id": 20, "panels": []},
-    {
-      "id": 21, "type": "stat", "title": "Âge de la dernière vérification",
-      "gridPos": {"h": 6, "w": 4, "x": 0, "y": 17},
+      "id": 55,
+      "type": "stat",
+      "title": "Reçus / s",
+      "gridPos": {"x": 0, "y": 13, "w": 4, "h": 4},
       "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "time() - hk_integrity_last_verification_timestamp"}],
-      "fieldConfig": {"defaults": {"unit": "s", "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 15}]}}, "overrides": []}
+      "targets": [{"refId": "A", "expr": "sum(rate(hk_logs_received_total[30s]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 10000}, {"color": "green", "value": 14000}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Événements reçus par seconde (objectif 15 000)",
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ]
     },
     {
-      "id": 22, "type": "stat", "title": "Incidents / restaurations",
-      "gridPos": {"h": 6, "w": 4, "x": 4, "y": 17},
+      "id": 56,
+      "type": "stat",
+      "title": "Acceptés / s",
+      "gridPos": {"x": 4, "y": 13, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(rate(hk_logs_accepted_total[30s]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "orange", "value": 10000}, {"color": "green", "value": 14000}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Événements enregistrés par seconde",
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ]
+    },
+    {
+      "id": 57,
+      "type": "stat",
+      "title": "p99 sur 1 min",
+      "description": "Objectif : moins de 50 ms entre la réception complète du lot et son écriture durable dans la base.",
+      "gridPos": {"x": 8, "y": 13, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "histogram_quantile(0.99, sum by (le) (rate(hk_ingestion_seconds_bucket[1m])))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Sans mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.05}]},
+          "color": {"mode": "thresholds"},
+          "mappings": [{"type": "special", "options": {"match": "null+nan", "result": {"text": "Sans mesure", "color": "text", "index": 0}}}]
+        },
+        "overrides": []
+      },
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ]
+    },
+    {
+      "id": 58,
+      "type": "stat",
+      "title": "Reçus − acceptés",
+      "description": "Différence estimée sur la période choisie. Les refus légitimes peuvent expliquer une partie de cet écart.",
+      "gridPos": {"x": 12, "y": 13, "w": 4, "h": 4},
       "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
       "targets": [
-        {"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(hk_integrity_incidents_total)", "legendFormat": "incidents"},
-        {"refId": "B", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(hk_restorations_total)", "legendFormat": "restaurations"}
+        {"refId": "A", "expr": "sum(increase(hk_logs_received_total[$__range])) - sum(increase(hk_logs_accepted_total[$__range]))", "instant": true, "range": false}
       ],
-      "fieldConfig": {"defaults": {}, "overrides": []}
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 1}, {"color": "red", "value": 500}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ]
     },
     {
-      "id": 23, "type": "table", "title": "10 derniers maillons de la chaîne de garde",
-      "gridPos": {"h": 6, "w": 16, "x": 8, "y": 17},
-      "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
-      "targets": [{"refId": "A", "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"}, "format": "table", "rawQuery": true, "editorMode": "code",
-        "rawSql": "SELECT seq, batch_id, source_module, received_at, event_count, left(merkle_root, 16) AS merkle_root, left(previous_hash, 16) AS precedent, left(current_hash, 16) AS courant, left(key_fingerprint, 16) AS cle, integrity_status AS etat FROM custody ORDER BY seq DESC LIMIT 10"}],
-      "fieldConfig": {"defaults": {}, "overrides": []}
-    },
-
-    {"type": "row", "title": "Zone 4 — Réplication N1 / N2 / N3", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 23}, "id": 30, "panels": []},
-    {
-      "id": 31, "type": "bargauge", "title": "Retard de réplication par nœud",
-      "gridPos": {"h": 6, "w": 8, "x": 0, "y": 24},
+      "id": 59,
+      "type": "stat",
+      "title": "Erreurs 5xx",
+      "gridPos": {"x": 16, "y": 13, "w": 4, "h": 4},
       "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "hk_replication_lag_seconds", "legendFormat": "{{node}}"}],
-      "fieldConfig": {"defaults": {"unit": "s", "min": 0, "max": 15, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 5}]}}, "overrides": []}
+      "targets": [{"refId": "A", "expr": "sum(increase(hk_http_requests_total{code=~\"5..\"}[$__range]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Erreurs du serveur (codes 5xx)",
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ]
     },
     {
-      "id": 32, "type": "table", "title": "Incidents d'intégrité récents",
-      "gridPos": {"h": 6, "w": 16, "x": 8, "y": 24},
-      "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
-      "targets": [{"refId": "A", "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"}, "format": "table", "rawQuery": true, "editorMode": "code",
-        "rawSql": "SELECT detected_at, node, object_key, status, resolved_at, resolved_at - detected_at AS duree FROM integrity_incidents ORDER BY id DESC LIMIT 10"}],
-      "fieldConfig": {"defaults": {}, "overrides": []}
-    },
-
-    {"type": "row", "title": "Zone 5 — Accès forensiques et vie privée", "collapsed": false, "gridPos": {"h": 1, "w": 24, "x": 0, "y": 30}, "id": 40, "panels": []},
-    {
-      "id": 41, "type": "timeseries", "title": "Accès forensiques autorisés / refusés",
-      "gridPos": {"h": 7, "w": 8, "x": 0, "y": 31},
+      "id": 21,
+      "type": "stat",
+      "title": "Dernier contrôle",
+      "gridPos": {"x": 20, "y": 13, "w": 4, "h": 4},
       "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
-      "targets": [{"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum by (result) (increase(hk_forensic_access_total[5m]))", "legendFormat": "{{result}}"}],
-      "fieldConfig": {"defaults": {"custom": {"drawStyle": "bars", "fillOpacity": 60}}, "overrides": []}
+      "targets": [{"refId": "A", "expr": "time() - (hk_integrity_last_verification_timestamp > 0)", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "jamais",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 15}, {"color": "red", "value": 30}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Temps depuis le dernier passage du vérificateur. Objectif inférieur à 15 secondes.",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
     },
     {
-      "id": 42, "type": "stat", "title": "Secrets masqués / effacements",
-      "gridPos": {"h": 7, "w": 6, "x": 8, "y": 31},
+      "id": 84,
+      "type": "stat",
+      "title": "Pic accepté / s",
+      "gridPos": {"x": 0, "y": 17, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "max_over_time((sum(rate(hk_logs_accepted_total[30s])))[$__range:5s])", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Débit accepté maximal en événements par seconde sur la période. Moyenne glissante sur 30 s, échantillonnée toutes les 5 s."
+    },
+    {
+      "id": 86,
+      "type": "stat",
+      "title": "p99 de la période",
+      "gridPos": {"x": 4, "y": 17, "w": 4, "h": 4},
       "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
       "targets": [
-        {"refId": "A", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(hk_secret_redactions_total)", "legendFormat": "secrets masqués"},
-        {"refId": "B", "datasource": {"type": "prometheus", "uid": "hk-prometheus"}, "expr": "sum(hk_privacy_erasure_total{result=\"success\"})", "legendFormat": "effacements"}
+        {"refId": "A", "expr": "histogram_quantile(0.99, sum by (le) (increase(hk_ingestion_seconds_bucket[$__range])))", "instant": true, "range": false}
       ],
-      "fieldConfig": {"defaults": {}, "overrides": []}
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "unit": "s",
+          "noValue": "Sans mesure",
+          "color": {"mode": "thresholds"},
+          "mappings": [{"type": "special", "options": {"match": "null+nan", "result": {"text": "Sans mesure", "color": "text", "index": 0}}}],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.05}]}
+        },
+        "overrides": []
+      },
+      "description": "Estimation du 99e percentile sur la période entière à partir des classes de l’histogramme. Le jury suit aussi le p99 glissant sur une minute."
     },
     {
-      "id": 43, "type": "table", "title": "Journal d'audit (20 dernières lignes)",
-      "gridPos": {"h": 7, "w": 10, "x": 14, "y": 31},
+      "id": 87,
+      "type": "stat",
+      "title": "Lots en 50 ms ou moins",
+      "gridPos": {"x": 8, "y": 17, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum(increase(hk_ingestion_seconds_bucket{le=\"0.05\"}[$__range])) / sum(increase(hk_ingestion_seconds_count[$__range]))", "instant": true, "range": false}
+      ],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "unit": "percentunit",
+          "noValue": "Sans mesure",
+          "color": {"mode": "fixed", "fixedColor": "light-blue"},
+          "mappings": [{"type": "special", "options": {"match": "null+nan", "result": {"text": "Sans mesure", "color": "text", "index": 0}}}]
+        },
+        "overrides": []
+      },
+      "description": "Part des lots enregistrés au plus en 50 ms sur la période. Sans enregistrement cette proportion est indéfinie."
+    },
+    {
+      "id": 88,
+      "type": "stat",
+      "title": "Pic en attente",
+      "gridPos": {"x": 12, "y": 17, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "max_over_time((sum(hk_replication_pending_objects))[$__range:5s])", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Plus grand nombre cumulé de copies en attente sur les trois nœuds pendant la période."
+    },
+    {
+      "id": 89,
+      "type": "stat",
+      "title": "Échantillon maximal",
+      "gridPos": {"x": 16, "y": 17, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "max_over_time(hk_db_secret_scan_sampled[$__range])", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Plus grand nombre de lignes examinées en une passe du détecteur sur la période, dans la limite de 20 000 lignes récentes."
+    },
+    {
+      "id": 90,
+      "type": "stat",
+      "title": "Pic de suspects",
+      "description": "Maximum des lignes suspectes par passe sur la période. Un zéro n’est interprétable que si des lignes ont été examinées.",
+      "gridPos": {"x": 20, "y": 17, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "max_over_time(hk_db_secret_scan_suspects[$__range])", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 60,
+      "type": "gauge",
+      "title": "CPU  /  4 vCPU",
+      "gridPos": {"x": 0, "y": 21, "w": 6, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_project=~\"hk2026-.+\",service!=\"\"}[30s]))", "instant": true, "range": false}
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "min": 0,
+          "max": 4,
+          "noValue": "Sans série cAdvisor",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 3.2}, {"color": "red", "value": 3.8}]}
+        },
+        "overrides": []
+      },
+      "description": "Total du jury calculé sur les conteneurs HK2026 identifiés par cAdvisor. Une mesure absente ne signifie pas que le CPU est libre.",
+      "links": [
+        {"title": "Épreuve A — Charge normale", "url": "/d/hk2026-jury-a/epreuve-a-e28094-charge-normale?from=${__from}&to=${__to}", "targetBlank": false}
+      ]
+    },
+    {
+      "id": 61,
+      "type": "gauge",
+      "title": "RAM  /  6 Gio",
+      "gridPos": {"x": 6, "y": 21, "w": 6, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum(container_memory_working_set_bytes{container_label_com_docker_compose_project=~\"hk2026-.+\",service!=\"\"})", "instant": true, "range": false}
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "max": 6442450944,
+          "noValue": "Sans série cAdvisor",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 5153960755}, {"color": "red", "value": 6012954214}]
+          }
+        },
+        "overrides": []
+      },
+      "description": "Mémoire des conteneurs identifiés par cAdvisor. Les deux courbes voisines couvrent uniquement le processus de l’API.",
+      "links": [
+        {
+          "title": "HK 2026 — Synthèse du jury",
+          "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "type": "timeseries",
+      "title": "Processus API seul  ·  CPU et mémoire résidente",
+      "gridPos": {"x": 12, "y": 21, "w": 12, "h": 6},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "rate(process_cpu_seconds_total{job=\"api\"}[30s])", "legendFormat": "CPU API"},
+        {"refId": "B", "expr": "process_resident_memory_bytes{job=\"api\"}", "legendFormat": "RAM API"}
+      ],
+      "fieldConfig": {
+        "defaults": {"min": 0, "unit": "short", "custom": {"axisLabel": "vCPU", "fillOpacity": 9, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "RAM API"},
+            "properties": [{"id": "unit", "value": "bytes"}, {"id": "custom.axisPlacement", "value": "right"}, {"id": "custom.axisLabel", "value": "RAM"}]
+          }
+        ]
+      },
+      "description": "Mesures du processus Python exposées par l’API. Elles restent disponibles sans les étiquettes Docker de cAdvisor et ne mesurent pas le budget de l’ensemble des conteneurs.",
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "02    /    Protection    ·    B et D    /    Pic de trafic et authenticité",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {"x": 0, "y": 27, "w": 24, "h": 1}
+    },
+    {
+      "id": 63,
+      "type": "stat",
+      "title": "API sans coupure",
+      "gridPos": {"x": 0, "y": 28, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "min_over_time(probe_success{job=\"probes\",service=\"api\"}[$__range])", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "pas de mesure",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {"0": {"text": "NON, tombée", "color": "red", "index": 0}, "1": {"text": "OUI, toujours", "color": "green", "index": 1}}
+            }
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Minimum des sondes sur la période, démarrage compris.",
+      "links": [{"title": "Épreuve B — Mur DDoS", "url": "/d/hk2026-jury-b/epreuve-b-e28094-mur-ddos?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 64,
+      "type": "stat",
+      "title": "Refus PoW",
+      "gridPos": {"x": 4, "y": 28, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(increase(hk_rejections_total{cause=\"pow\"}[$__range]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Lots refusés faute de calcul anti-abus",
+      "links": [{"title": "Épreuve B — Mur DDoS", "url": "/d/hk2026-jury-b/epreuve-b-e28094-mur-ddos?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 65,
+      "type": "stat",
+      "title": "Difficulté en bits",
+      "description": "6 bits au repos ; doit monter quand le flux dépasse le seuil, puis redescendre.",
+      "gridPos": {"x": 8, "y": 28, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_pow_difficulty", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "links": [{"title": "Épreuve B — Mur DDoS", "url": "/d/hk2026-jury-b/epreuve-b-e28094-mur-ddos?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 66,
+      "type": "stat",
+      "title": "Refus en base",
+      "gridPos": {"x": 12, "y": 28, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_rows_rejections", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Nombre de refus consignés dans PostgreSQL depuis la création de la base."
+    },
+    {
+      "id": 67,
+      "type": "stat",
+      "title": "Écart des refus",
+      "gridPos": {"x": 16, "y": 28, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "abs(sum(hk_rejections_total) - sum(hk_db_rows_rejections))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "noValue": "Pas de mesure",
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Contrôle complémentaire. Différence absolue entre les totaux API et PostgreSQL après retrait des étiquettes. Un redémarrage de l’API ou un décalage de collecte peut expliquer un écart."
+    },
+    {
+      "id": 68,
+      "type": "stat",
+      "title": "Lots sans signature",
+      "description": "Lu directement dans la table custody. Un seul maillon non signé = un faux lot est entré.",
+      "gridPos": {"x": 20, "y": 28, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_custody_unsigned_links", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "links": [
+        {
+          "title": "Épreuve D — Homme du milieu et rejeu",
+          "url": "/d/hk2026-jury-d/epreuve-d-e28094-homme-du-milieu-et-rejeu?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Trafic sur 1 s et difficulté PoW en bits",
+      "gridPos": {"x": 0, "y": 32, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "hk_pow_window_events", "legendFormat": "fenêtre 1 s"},
+        {"refId": "B", "expr": "hk_pow_difficulty", "legendFormat": "difficulté (bits)"}
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "custom": {"fillOpacity": 9, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "difficulté (bits)"},
+            "properties": [
+              {"id": "custom.axisPlacement", "value": "right"},
+              {"id": "custom.drawStyle", "value": "line"},
+              {"id": "custom.lineInterpolation", "value": "stepAfter"}
+            ]
+          }
+        ]
+      },
+      "description": "Fenêtre glissante (événements/s) et difficulté exigée",
+      "links": [{"title": "Épreuve B — Mur DDoS", "url": "/d/hk2026-jury-b/epreuve-b-e28094-mur-ddos?from=${__from}&to=${__to}", "targetBlank": false}],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Preuves de travail  ·  acceptées et refusées / s",
+      "gridPos": {"x": 12, "y": 32, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (result) (rate(hk_pow_validations_total[30s]))", "legendFormat": "{{result}}"}],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "custom": {"stacking": {"mode": "normal"}, "fillOpacity": 40, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}},
+        "overrides": []
+      },
+      "description": "Contrôles de preuve de travail : acceptés / refusés (/s)",
+      "links": [{"title": "Épreuve B — Mur DDoS", "url": "/d/hk2026-jury-b/epreuve-b-e28094-mur-ddos?from=${__from}&to=${__to}", "targetBlank": false}],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Refus par cause  ·  API et PostgreSQL",
+      "gridPos": {"x": 0, "y": 39, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (cause) (hk_rejections_total)", "legendFormat": "API · {{cause}}", "instant": true, "range": false},
+        {"refId": "B", "expr": "sum by (cause) (hk_db_rejections_total)", "legendFormat": "base · {{cause}}", "instant": true, "range": false}
+      ],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"decimals": 0, "min": 0, "color": {"mode": "palette-classic"}, "noValue": "Pas de mesure"}, "overrides": []},
+      "description": "Compteurs cumulés. Une cause sans refus peut être absente de la base.",
+      "links": [
+        {
+          "title": "Épreuve D — Homme du milieu et rejeu",
+          "url": "/d/hk2026-jury-d/epreuve-d-e28094-homme-du-milieu-et-rejeu?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "PoW invalide  ·  5 principales sources sur 1 h",
+      "gridPos": {"x": 12, "y": 39, "w": 12, "h": 8},
       "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
-      "targets": [{"refId": "A", "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"}, "format": "table", "rawQuery": true, "editorMode": "code",
-        "rawSql": "SELECT at, action, role, case_id, result, left(current_hash, 12) AS maillon FROM audit_log ORDER BY seq DESC LIMIT 20"}],
-      "fieldConfig": {"defaults": {}, "overrides": []}
+      "targets": [
+        {"refId": "A", "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"}, "format": "table", "rawQuery": true, "editorMode": "code", "rawSql": "SELECT sender_pseudo AS \"expéditeur\", count(*) AS \"rejets\" FROM rejections WHERE cause = 'pow' AND at > now() - interval '1 hour' GROUP BY 1 ORDER BY 2 DESC LIMIT 5"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "filterable": true}}, "overrides": []},
+      "description": "Classement des pseudonymes les plus fréquemment refusés. Fenêtre fixe de 60 minutes.",
+      "links": [{"title": "Épreuve B — Mur DDoS", "url": "/d/hk2026-jury-b/epreuve-b-e28094-mur-ddos?from=${__from}&to=${__to}", "targetBlank": false}],
+      "options": {"showHeader": true, "cellHeight": "sm"}
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "03    /    Intégrité    ·    C    /    Chaîne de garde et réparations",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {"x": 0, "y": 47, "w": 24, "h": 1}
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "Altérations",
+      "gridPos": {"x": 0, "y": 48, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(increase(hk_integrity_incidents_total[$__range]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Altérations détectées",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "type": "stat",
+      "title": "Réparations",
+      "gridPos": {"x": 4, "y": 48, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(increase(hk_restorations_total[$__range]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Réparations effectuées",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 83,
+      "type": "stat",
+      "title": "Ouverts en base",
+      "gridPos": {"x": 8, "y": 48, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(hk_db_incidents_total{status=\"open\"}) or vector(0)", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Altérations encore non réparées (base)",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "type": "stat",
+      "title": "Délai de réparation",
+      "gridPos": {"x": 12, "y": 48, "w": 4, "h": 4},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
+      "targets": [
+        {"refId": "A", "format": "table", "rawQuery": true, "editorMode": "code", "rawSql": "SELECT avg(EXTRACT(EPOCH FROM resolved_at - detected_at)) AS secondes FROM integrity_incidents WHERE status = 'restored' AND $__timeFilter(detected_at)"}
+      ],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "aucune réparation",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 30}, {"color": "red", "value": 120}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Temps moyen détection → réparation (base)",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "type": "stat",
+      "title": "Lots jamais relus",
+      "gridPos": {"x": 16, "y": 48, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_custody_never_verified_links", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Lots dont la vérification initiale est encore en attente dans PostgreSQL."
+    },
+    {
+      "id": 72,
+      "type": "stat",
+      "title": "Chaîne de garde",
+      "gridPos": {"x": 20, "y": 48, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_chain_valid{chain=\"custody\"}", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "pas de mesure",
+          "mappings": [{"type": "value", "options": {"0": {"text": "NON", "color": "red", "index": 0}, "1": {"text": "OUI", "color": "green", "index": 1}}}],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Chaîne de garde intacte",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "type": "timeseries",
+      "title": "État des lots  ·  PostgreSQL",
+      "gridPos": {"x": 0, "y": 52, "w": 9, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_custody_status_total", "legendFormat": "{{status}}"}],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "custom": {"fillOpacity": 9, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}},
+        "overrides": [
+          {"matcher": {"id": "byName", "options": "corrupt"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]},
+          {"matcher": {"id": "byName", "options": "failed"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "dark-red"}}]},
+          {"matcher": {"id": "byName", "options": "restored"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "orange"}}]},
+          {"matcher": {"id": "byName", "options": "valid"}, "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": "green"}}]}
+        ]
+      },
+      "description": "Maillons de la chaîne de garde par statut d'intégrité (base)",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 32,
+      "type": "table",
+      "title": "Incidents  ·  empreintes et délai de réparation",
+      "gridPos": {"x": 9, "y": 52, "w": 15, "h": 7},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
+      "targets": [
+        {"refId": "A", "format": "table", "rawQuery": true, "editorMode": "code", "rawSql": "SELECT detected_at AS detecte, node AS noeud, object_key AS objet, left(expected_sha256, 16) AS attendu, left(found_sha256, 16) AS trouve, status AS statut, resolved_at AS repare, round(EXTRACT(EPOCH FROM resolved_at - detected_at)::numeric, 1) AS duree_s FROM integrity_incidents ORDER BY id DESC LIMIT 20"}
+      ],
+      "fieldConfig": {
+        "defaults": {"custom": {"align": "auto", "filterable": true}},
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "statut"},
+            "properties": [
+              {"id": "custom.cellOptions", "value": {"type": "color-background"}},
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {"open": {"color": "red", "index": 0}, "restored": {"color": "green", "index": 1}, "failed": {"color": "dark-red", "index": 2}}
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Incidents d'intégrité (base) — empreinte attendue / trouvée",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "options": {"showHeader": true, "cellHeight": "sm"}
+    },
+    {
+      "id": 23,
+      "type": "table",
+      "title": "Chaîne de garde  ·  10 derniers lots",
+      "gridPos": {"x": 0, "y": 59, "w": 24, "h": 7},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
+      "targets": [
+        {"refId": "A", "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"}, "format": "table", "rawQuery": true, "editorMode": "code", "rawSql": "SELECT seq, received_at AS réception, event_count AS événements, integrity_status AS état, left(previous_hash, 16) AS précédent, left(current_hash, 16) AS courant, left(merkle_root, 16) AS merkle, left(key_fingerprint, 16) AS clé, batch_id AS lot, source_module AS source FROM custody ORDER BY seq DESC LIMIT 10"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "filterable": true}}, "overrides": []},
+      "description": "Les empreintes sont abrégées. Le maillon précédent doit correspondre à l’empreinte courante du lot immédiatement antérieur.",
+      "links": [
+        {
+          "title": "Épreuve C — Pirate silencieux",
+          "url": "/d/hk2026-jury-c/epreuve-c-e28094-pirate-silencieux?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "options": {"showHeader": true, "cellHeight": "sm"}
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "04    /    Réplication    ·    F    /    Perte de N2 et rattrapage",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {"x": 0, "y": 66, "w": 24, "h": 1}
+    },
+    {
+      "id": 74,
+      "type": "state-timeline",
+      "title": "Disponibilité  ·  sondes extérieures et état déclaré par l’API",
+      "gridPos": {"x": 0, "y": 67, "w": 24, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "probe_success{job=\"probes\"}", "legendFormat": "sonde · {{service}}"},
+        {"refId": "B", "expr": "hk_storage_healthy", "legendFormat": "API · {{node}}"}
+      ],
+      "options": {"showValue": "never", "mergeValues": true, "alignValue": "left", "rowHeight": 0.8},
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {"0": {"text": "indisponible", "color": "red", "index": 0}, "1": {"text": "disponible", "color": "green", "index": 1}}
+            }
+          ],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}
+        },
+        "overrides": []
+      },
+      "description": "Un changement de couleur situe la panne. Alignez le curseur avec les files de réplication et les débits.",
+      "links": [
+        {
+          "title": "Épreuve F — Perte d'une archive",
+          "url": "/d/hk2026-jury-f/epreuve-f-e28094-perte-d-une-archive?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Retard par archive  ·  N1, N2 et N3",
+      "gridPos": {"x": 0, "y": 75, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_replication_lag_seconds", "legendFormat": "{{node}}"}],
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"fillOpacity": 9, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}}, "overrides": []},
+      "description": "Retard de réplication par nœud",
+      "links": [
+        {
+          "title": "Épreuve F — Perte d'une archive",
+          "url": "/d/hk2026-jury-f/epreuve-f-e28094-perte-d-une-archive?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 75,
+      "type": "timeseries",
+      "title": "Objets en attente de copie par archive",
+      "gridPos": {"x": 12, "y": 75, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_replication_pending_objects", "legendFormat": "{{node}}"}],
+      "fieldConfig": {"defaults": {"unit": "short", "custom": {"fillOpacity": 9, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}}, "overrides": []},
+      "description": "Objets en attente de copie par nœud",
+      "links": [
+        {
+          "title": "Épreuve F — Perte d'une archive",
+          "url": "/d/hk2026-jury-f/epreuve-f-e28094-perte-d-une-archive?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 40,
+      "type": "row",
+      "title": "05    /    Vie privée    ·    G    /    Masquage, effacement et accès",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {"x": 0, "y": 82, "w": 24, "h": 1}
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "Secrets masqués",
+      "gridPos": {"x": 0, "y": 83, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(increase(hk_secret_redactions_total[$__range]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Secrets masqués avant stockage",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 76,
+      "type": "stat",
+      "title": "Lignes examinées",
+      "gridPos": {"x": 4, "y": 83, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_secret_scan_sampled", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "Pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Taille actuelle de l’échantillon des deux dernières minutes, plafonné à 20 000 lignes. Un échantillon vide ne permet pas de conclure."
+    },
+    {
+      "id": 77,
+      "type": "stat",
+      "title": "Suspects en clair",
+      "description": "Détections sur le dernier échantillon examiné. La vue des 36 contrôles donne aussi le maximum sur la période.",
+      "gridPos": {"x": 8, "y": 83, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_db_secret_scan_suspects", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "pas de mesure",
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "links": [
+        {
+          "title": "HK 2026 — Synthèse du jury",
+          "url": "/d/hk2026-jury-synthese/hk-2026-e28094-synthese-du-jury?from=${__from}&to=${__to}",
+          "targetBlank": false
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "type": "stat",
+      "title": "Exports bloqués",
+      "gridPos": {"x": 12, "y": 83, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(increase(hk_forensic_denials_total{reason=\"export\"}[$__range]))", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Exports massifs bloqués",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 79,
+      "type": "stat",
+      "title": "Sujets effacés",
+      "gridPos": {"x": 16, "y": 83, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_privacy_subjects{state=\"erased\"}", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {"defaults": {"decimals": 0, "noValue": "pas de mesure", "color": {"mode": "fixed", "fixedColor": "light-blue"}}, "overrides": []},
+      "description": "Personnes effacées (clé détruite, base)",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 80,
+      "type": "stat",
+      "title": "Audit intact",
+      "gridPos": {"x": 20, "y": 83, "w": 4, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "hk_chain_valid{chain=\"audit\"}", "instant": true, "range": false}],
+      "options": {"colorMode": "value", "graphMode": "none", "reduceOptions": {"calcs": ["last"], "values": false, "fields": ""}, "textMode": "value"},
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "pas de mesure",
+          "mappings": [{"type": "value", "options": {"0": {"text": "NON", "color": "red", "index": 0}, "1": {"text": "OUI", "color": "green", "index": 1}}}],
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]},
+          "color": {"mode": "thresholds"}
+        },
+        "overrides": []
+      },
+      "description": "Journal d'audit intact",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 81,
+      "type": "timeseries",
+      "title": "Secrets masqués par type  ·  tranches de 10 s",
+      "gridPos": {"x": 0, "y": 87, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (kind) (increase(hk_secret_redactions_total[10s]))", "legendFormat": "{{kind}}"}],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {"drawStyle": "bars", "fillOpacity": 70, "stacking": {"mode": "normal"}, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}
+        },
+        "overrides": []
+      },
+      "description": "Secrets masqués par type (par tranche de 10 s)",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Accès et motifs de refus  ·  tranches de 10 s",
+      "gridPos": {"x": 12, "y": 87, "w": 12, "h": 7},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (result) (increase(hk_forensic_access_total[10s]))", "legendFormat": "accès {{result}}"},
+        {"refId": "B", "expr": "sum by (reason) (increase(hk_forensic_denials_total[10s])) > 0", "legendFormat": "refus : {{reason}}"}
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "short", "custom": {"drawStyle": "bars", "fillOpacity": 60, "lineWidth": 2, "spanNulls": false, "showPoints": "never"}},
+        "overrides": []
+      },
+      "description": "Accès forensiques : autorisés / refusés, et refus par motif",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}],
+      "options": {"legend": {"showLegend": true, "displayMode": "list", "placement": "bottom", "calcs": []}, "tooltip": {"mode": "multi", "sort": "desc"}}
+    },
+    {
+      "id": 82,
+      "type": "bargauge",
+      "title": "Audit  ·  API et PostgreSQL",
+      "gridPos": {"x": 0, "y": 94, "w": 10, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "hk-prometheus"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (action, result) (hk_audit_entries_total)", "legendFormat": "API · {{action}} {{result}}", "instant": true, "range": false},
+        {"refId": "B", "expr": "sum by (action, result) (hk_db_audit_total)", "legendFormat": "base · {{action}} {{result}}", "instant": true, "range": false}
+      ],
+      "options": {"orientation": "horizontal", "displayMode": "basic", "showUnfilled": true, "reduceOptions": {"calcs": ["lastNotNull"]}},
+      "fieldConfig": {"defaults": {"decimals": 0, "min": 0, "color": {"mode": "palette-classic"}, "noValue": "Pas de mesure"}, "overrides": []},
+      "description": "Journal d'audit : déclaré par l'API / constaté en base (par action et résultat)",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}]
+    },
+    {
+      "id": 43,
+      "type": "table",
+      "title": "Journal d’audit  ·  20 dernières opérations",
+      "gridPos": {"x": 10, "y": 94, "w": 14, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"},
+      "targets": [
+        {"refId": "A", "datasource": {"type": "grafana-postgresql-datasource", "uid": "hk-hot"}, "format": "table", "rawQuery": true, "editorMode": "code", "rawSql": "SELECT at, action, role, case_id, result, left(current_hash, 12) AS maillon FROM audit_log ORDER BY seq DESC LIMIT 20"}
+      ],
+      "fieldConfig": {"defaults": {"custom": {"align": "auto", "filterable": true}}, "overrides": []},
+      "description": "Actions, rôles, résultats et empreintes partielles. Aucun contenu d’événement.",
+      "links": [{"title": "Épreuve G — Piège éthique", "url": "/d/hk2026-jury-g/epreuve-g-e28094-piege-ethique?from=${__from}&to=${__to}", "targetBlank": false}],
+      "options": {"showHeader": true, "cellHeight": "sm"}
     }
   ]
 }
