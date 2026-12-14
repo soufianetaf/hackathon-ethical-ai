@@ -25,7 +25,7 @@ SIGNATURES = {
     "subject_crypto.decrypt_block": ["key", "batch_id", "block"],
     "subject_crypto.wrap": ["key"],
     "subject_crypto.unwrap": ["pseudo", "key_id", "wrapped"],
-    "key_store.confirm": ["conn", "keys"],
+    "key_store.confirm": ["conn", "keys", "stored"],
     "key_store.KeyStore.for_subjects": ["self", "pseudos"],
     "key_store.KeyStore.invalidate": ["self", "pseudos"],
 }

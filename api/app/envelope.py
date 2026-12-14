@@ -36,6 +36,7 @@ _EVENT_TEXTS = {
 _SOURCE_TYPES = {"http", "ssh", "db"}
 _EVENT_TYPES = {"normal", "ddos", "brute_force", "sqli", "secret_leak"}
 _EVENT_FIELDS = {"log_id", "timestamp", "source_type", "status", "event_type", *_EVENT_TEXTS}
+EVENT_ORDER = tuple(sorted(_EVENT_FIELDS))
 _BATCH_FIELDS = {
     "batch_id", "created_at", "source_module", "public_key", "payload_hash", "signature",
     "pow_challenge", "pow_nonce", "pow_difficulty", "logs",
@@ -131,7 +132,10 @@ def _is_event(event: Any) -> bool:
         and type(event["source_type"]) is str and event["source_type"] in _SOURCE_TYPES
         and type(event["event_type"]) is str and event["event_type"] in _EVENT_TYPES
         and _is_integer(event["status"], 0, 599)
-        and all(_is_text(event[name], low, high) for name, (low, high) in _EVENT_TEXTS.items())
+        and _is_text(event["source_node"], 1, 64)
+        and _is_text(event["src_ip"], 2, 45) and _is_text(event["dst_ip"], 2, 45)
+        and _is_text(event["subject_id"], 1, 128) and _is_text(event["actor"], 1, 128)
+        and _is_text(event["action"], 1, 512) and _is_text(event["free_text"], 0, 4096)
     )
 
 

@@ -74,7 +74,7 @@ subject_crypto.encrypt_block(key: SubjectKey, batch_id: UUID, items: list) -> li
 subject_crypto.decrypt_block(key: SubjectKey, batch_id: UUID, block: list) -> list
 subject_crypto.wrap(key: SubjectKey) -> bytes;  subject_crypto.unwrap(pseudo: str, key_id: UUID, wrapped: bytes) -> SubjectKey
 key_store.KeyStore.for_subjects(pseudos: Iterable[str]) -> dict[str, SubjectKey]        # async ; candidats en mémoire
-key_store.confirm(conn, keys: list[SubjectKey]) -> frozenset[str]                       # async ; sujets périmés
+key_store.confirm(conn, keys: list[SubjectKey], stored: dict | None = None) -> frozenset[str]  # async ; sujets périmés ; stored = versions déjà lues
 key_store.KeyStore.invalidate(pseudos: Iterable[str]) -> None
 erasure.erase(subject_id: str) -> ErasureProof | None;  erasure.status(subject_id: str) -> dict       # async
 erasure.scrub(conn, pseudos: list[str], batch_ids: list[UUID] | None) -> int                         # async
@@ -140,6 +140,7 @@ Conclusion honnête : le gain du pool est net pour le récepteur et les refus, f
 | cache des clés | invalidation immédiate | message à tous les processus à chaque effacement | invalidation immédiate |
 | inconvénient | p99 fragile dès qu'une tâche de fond travaille | état partagé partout | deux lectures JSON des bons lots (0,77 ms), pool à surveiller |
 ### Décision : un récepteur + un pool de 2 processus + un processus de fond
+**Version remise :** les tâches de fond restent dans le récepteur, mais les échanges avec MinIO (copies, inventaire, relecture) sont faits par 3 processus de copie. Au-dessus de 5 000 événements/s, projection et copies attendent, sauf si le retard dépasse 120 s.
 Tout vit dans le conteneur `api`, lancé par un seul uvicorn (`--workers 1`). Les limites CPU du compose totalisent déjà 4,0 : aucun service n'est ajouté. Le récepteur démarre les trois autres processus en mode `spawn` et relance ceux qui meurent.
 
 - **Fenêtre PoW :** file de couples `(instant monotone, événements)` et somme courante dans le récepteur. On retire ce qui date d'au moins 1 000 ms, on ajoute le lot courant, **puis** on choisit 6 bits si total ≤ 20 000, sinon 8. Les lots refusés ensuite comptent aussi. Un rafraîchissement toutes les 200 ms fait redescendre `hk_pow_difficulty` sans trafic.
@@ -238,11 +239,13 @@ Il est écrit dans N2 et N3, **et aussi dans N1** : le tableau de bord F exige l
 ## 7. Réplication, intégrité et pannes
 - Une file et 4 fils d'exécution **par nœud** : N2 arrêté ne ralentit pas N1 ni N3. Client MinIO : connexion 1 s, lecture 5 s, aucune répétition automatique (par défaut : 5 minutes et 5 essais).
 - Après 3 échecs, le nœud est déclaré absent : `hk_storage_healthy` passe à 0, une sonde passe toutes les 2 s, l'ingestion continue. `/health` répond `200 degraded`.
-- **Retour de N2** — Les tâches dues reprennent à la première sonde réussie. Le serveur compare les octets de la file aux empreintes de garde avant envoi. Lors d’un nouvel essai, il relit la version existante et la réutilise si les octets correspondent. Les tests sous charge restent à faire.
+- **Retour de N2** — Les tâches dues reprennent à la première sonde réussie. Le serveur compare les octets de la file aux empreintes de garde avant envoi. Lors d’un nouvel essai, il relit la version existante et la réutilise si les octets correspondent. Mesuré : 470 objets rattrapés en 13,7 s après une charge de 3 000 événements/s.
 - `hk_replication_lag_seconds{node}` = âge du plus ancien lot non copié, 0 s'il n'y en a pas. `hk_replication_pending_objects{node}` = objets et manifestes en attente.
 - **WORM :** la rétention du bucket s'applique à chaque version. Une réécriture avec le même nom crée une autre version au lieu de modifier l'ancienne : toutes nos lectures de N2/N3 utilisent donc le `version_id` noté dans `custody.storage`. Vérifier en premier si MinIO exige l'en-tête `Content-MD5` : la bibliothèque fournie ne l'ajoute pas en HTTP simple.
 
 **Vérificateur**, toutes les `min(HK_INTEGRITY_INTERVAL_SECONDS, 10)` secondes, début à début, 6 s au plus par passage :
+
+**Version remise :** début toutes les 8 s au plus ; 32 lots récents et 32 anciens (8 et 8 sous forte charge), plus tout objet changé. Réparation depuis N2 uniquement. La chaîne de garde entière est recalculée par une requête SQL.
 
 1. lister N1 et comparer `etag` et taille à `custody.storage` : repère vite tout remplacement ou suppression, même ancien ;
 2. relire les objets suspects, puis les 100 derniers, puis les jamais vérifiés, puis les plus anciens vérifiés ;

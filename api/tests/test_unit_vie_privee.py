@@ -236,6 +236,9 @@ class FakeDatabase:
     def __init__(self):
         self.keys, self.links, self.reads = {}, [], 0
 
+    def pipeline(self):
+        return self
+
     def connection(self, timeout):
         return self
 
@@ -257,7 +260,7 @@ class FakeDatabase:
             self.keys |= {name: (key_id, wrapped) for name, key_id, wrapped in zip(*parameters, strict=True)}
         elif sql.startswith("SELECT batch_id"):
             self.rows = [(b,) for b in parameters[0] if b in self.links]
-        elif sql.startswith("INSERT INTO custody"):
+        elif sql.startswith("WITH link AS (INSERT INTO custody"):
             self.links.append(parameters[0])
             self.rows = [(len(self.links),)]
         return Rows(self.rows)

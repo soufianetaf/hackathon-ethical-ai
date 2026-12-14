@@ -11,20 +11,22 @@ import hashlib
 import re
 import time
 from dataclasses import replace
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
+from pydantic_core import to_json
 
 from . import archive_format, hklib
-from .envelope import load_json, parse_date
-from .models import BatchContext, Envelope, Prepared, Rejected
+from .cpu_pool import quiet_gc
+from .envelope import EVENT_ORDER, load_json, parse_date
+from .models import BatchContext, Envelope, Prepared, Rejected, SubjectKey
 from .pseudonyms import log_ref, pseudo
 from .redaction import mask_addresses, mask_identifiers, mentions_identifier, redact
-from .subject_crypto import encrypt_block
+from .subject_crypto import encrypt_block, new_dek
 
 MAX_CLOCK_SKEW = timedelta(seconds=120)
 
@@ -118,15 +120,29 @@ def _clean(events: list[dict], leaves: list[bytes], batch_id: UUID, ctx: BatchCo
 
     encrypted = [encrypt_block(ctx.subject_keys[subject], batch_id, items) for subject, items in blocks.items()]
     return {"redactions": redactions, "rows_copy": "".join(rows).encode("utf-8"),
-            "archive_events": hklib.canonical_json(archive_events), "archive_blocks": hklib.canonical_json(encrypted)}
+            "archive_events": to_json(archive_events), "archive_blocks": to_json(encrypted)}
 
 
 def warm_up() -> None:
-    """Appeler une fonction de ce module oblige le processus à le charger (0,3 s, dont les expressions régulières).
+    """Charge ce module et nettoie quelques lots inventés : Python est plus lent lors des premiers passages.
 
     L'attente occupe ce processus, pour que le deuxième appel aille dans l'autre.
     """
+    key = SubjectKey(pseudo("prechauffage"), uuid4(), new_dek())
+    ctx = BatchContext(datetime.now(timezone.utc), "", {key.pseudo: key})
+    for turn in range(10):
+        events = [{"log_id": str(uuid4()), "timestamp": "2026-01-01T00:00:00Z", "source_type": "http", "source_node": "node",
+                   "src_ip": "192.0.2.1", "dst_ip": "192.0.2.2", "subject_id": "prechauffage", "actor": "acteur",
+                   "action": f"GET /page/{index}", "status": 200, "event_type": "normal",
+                   "free_text": f"requête {turn} {index}, password=exemple"} for index in range(200)]
+        _clean(events, [hashlib.sha256(encode_event(event)).digest() for event in events], uuid4(), ctx)
+    quiet_gc()
     time.sleep(0.5)
+
+
+def encode_event(event: dict) -> bytes:
+    """Après validation stricte, les champs sont fixes et les valeurs sont des textes ou des entiers."""
+    return to_json({k: event[k] for k in EVENT_ORDER})
 
 
 def process(body: bytes, envelope: Envelope, ctx: BatchContext, pow_required: int) -> Prepared | Rejected:
@@ -135,7 +151,7 @@ def process(body: bytes, envelope: Envelope, ctx: BatchContext, pow_required: in
 
     # 3. Hash. Le tableau canonique est la suite des événements canoniques séparés par des virgules :
     #    une seule sérialisation sert au hash du lot, à la signature et aux feuilles de Merkle.
-    events = [hklib.canonical_json(event) for event in batch["logs"]]
+    events = [encode_event(event) for event in batch["logs"]]
     signed_bytes = b"[" + b",".join(events) + b"]"
     if hklib.sha256_hex(signed_bytes) != envelope.payload_hash:
         return Rejected("hash")

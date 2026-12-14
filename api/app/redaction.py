@@ -346,7 +346,8 @@ def redact(text: str) -> tuple[str, Counts]:
     """Rend (texte masqué, nombre de secrets par genre). Un texte sans secret est rendu identique."""
     result, counts = _redact(text, 0)
     final = _visible(result)
-    if any(word in final.lower() for word in DETECTOR_WORDS) and (leak := DETECTOR.search(final)):
+    lowered = final.lower()
+    if any(word in lowered for word in DETECTOR_WORDS) and (leak := DETECTOR.search(final)):
         # Filet final : une forme non prévue a survécu. On perd le texte plutôt que de garder un secret.
         result = _marker(leak.lastgroup, counts)
     return result, counts
